@@ -45,7 +45,7 @@ namespace ksPlugPatcher_NRE
     {
         public const string GUID = "kkttspj.kks.ksplugpatcher.nre";
         public const string PluginName = "ksPlug Patcher NRE";
-        public const string Version = "0.10.2";
+        public const string Version = "0.13.0";
 
         /// <summary>0.5.1 までの GUID。設定ファイル（{GUID}.cfg）の引き継ぎにだけ使う。</summary>
         private const string LegacyGuid = "com.your.kks.ksplugpatcher.nre";
@@ -242,6 +242,12 @@ namespace ksPlugPatcher_NRE
                 "HoushiVoiceWaitFix", "WatchdogSeconds", 3f,
                 new ConfigDescription("EnableVoiceWaitWatchdog で戻すまでの秒数。", new AcceptableValueRange<float>(1f, 60f)));
 
+            KsPlugSearchCache.BindConfig(Config);
+            InviteMenuGuiCache.BindConfig(Config);
+            VRCharaMenuStaleRefFix.BindConfig(Config);
+            VRCoordinateListCache.BindConfig(Config);
+            CharacterShadows.BindConfig(Config);
+
             // 設定の変更をログに出す（F1 の設定画面での切り替えは BepInEx がログに出さないため。計測の前後を区別できるように）
             foreach (ConfigDefinition def in Config.Keys)
                 WatchSetting(Config[def]);
@@ -285,6 +291,18 @@ namespace ksPlugPatcher_NRE
             DynamicBoneColliderCache.TryApply(_harmony);
             // ksPlugVR のメニューのレイの優先（VR のみ。ksPlugVR の VRUI の型を引くので Start で行う）
             VRMenuRaycastPriority.TryApply(_harmony);
+            Assembly asm = FindKsPlugAssembly(out string root);
+            // キャラの投射影の停止（0.13.0）の招待キャラの型。ksPlug が無ければ Invited では何も止めない
+            CharacterShadows.ResolveTypes(asm, root);
+            if (asm != null)
+            {
+                KsPlugSearchCache.TryApply(_harmony, asm, root);
+                InviteMenuGuiCache.TryApply(_harmony, asm, root);
+                // ksPlugVR のキャラメニューの背骨・衣装一覧（0.12.0、VR のみ。MCosplay.Init は H の開始で呼ばれるので Start で当てて間に合う）
+                VRCharaMenuStaleRefFix.TryApply(_harmony, asm, root);
+                VRCoordinateListCache.TryApply(_harmony, asm, root);
+            }
+            else Logger.LogWarning("[SearchCache] [InviteMenuGUI] ksPlug が見つからないため適用しません。");
         }
 
         private void FixedUpdate()
@@ -334,6 +352,7 @@ namespace ksPlugPatcher_NRE
             DynamicBonePerf.OnUpdate();
             CharaLoadGCClearDiag.OnUpdate();
             HOutfitCleanup.OnUpdate();
+            CharacterShadows.Tick();
             if (IsQuitting && Time.frameCount > _quitRequestedFrame)
             {
                 IsQuitting = false;

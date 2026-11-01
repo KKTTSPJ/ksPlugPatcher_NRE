@@ -9,10 +9,9 @@ It does not change ksPlug's files; it patches the running code with Harmony.
 The patch and the document are MIT-licensed, so any part of them can be taken into ksPlug.
 
 - Games: `KoikatsuSunshine` / `KoikatsuSunshine_VR` (not CharaStudio)
-- ksPlug versions: 1.6.7 to 1.7.3 (normal and VR)
-- Tested in game: ksPlug 1.7.0 (normal, with measurements), ksPlug 1.7.3 (normal), ksPlugVR 1.7.3 (H, invite list, title menu, outfit changes).
-  The face image shrink and the outfit-change cleanup (new in 0.10.2) have been tested in VR only.
-- Version: 0.10.2
+- ksPlug versions: 1.6.7 to 1.7.4 (normal and VR; for 1.7.4 the patched methods were checked to be unchanged from 1.7.3)
+- Tested in game: ksPlug 1.7.0 (normal, with measurements), ksPlug 1.7.3 (normal: H, outfit changes, invite menu, character shadows), ksPlugVR 1.7.3 (H, invite list, title menu, outfit changes, character and coordinate menus, character shadows).
+- Version: 0.13.0
 
 ## What it fixes
 
@@ -29,10 +28,18 @@ The patch and the document are MIT-licensed, so any part of them can be taken in
 | Frame rate drops with many girls: DynamicBone collision checks recompute every collider for every particle (game) | Compute the colliders once per DynamicBone and reuse them; the results are the same as before (game patch) |
 | Invite menu face images are kept at the full card size with a CPU copy (471 cards: about 486 MB GPU + 486 MB CPU) | Make them at the display size and drop the CPU copy |
 | ksPlugVR: on the title screen, menus cannot be clicked where they overlap the title UI (the game's VRTK overwrites the ray) | Give the ksPlugVR menus the original ray (VR) |
-| In H, old outfit textures stay in memory after each outfit change until H ends, and the VRAM can fill up (KKS game bug) | Optional: free them once together with the next outfit change (the game stops for about 0.6 s) |
+| In H, old outfit textures stay in memory after each outfit change until H ends, and the VRAM can fill up (KKS game bug) | Optional: free them once together with the next outfit change (the game stops for about 0.5 to 1.6 s) |
+| Normal ksPlug: two scene-wide searches every frame in H (H items, guests in a kiss) | Remember the objects and check only those; compare with the original search every 300 frames |
+| Normal ksPlug: the invite menu makes a new GUI style for every card in every GUI event | Make the style once and reuse it |
+| ksPlugVR: every H start reads every coordinate card fully for the coordinate menu, and old thumbnails are not freed | Reuse unchanged cards and read only new or changed ones (VR) |
+| ksPlugVR: after a costume change with the character menu open, NRE every frame and the menu cannot be closed until H ends | Take the rebuilt bone again (VR) |
+| Shadows of many characters cost GPU time in H | Turn off the shadow casting of invited girls during H (default; `All` = everyone, `Keep` = off) |
 
 With ksPlug 1.7.0 (normal mode): no more orgasm loop and 0 ksPlug exceptions (thousands per H before); invite menu Mono +7.6 GB → +77 to 117 MB; 7 girls 137 ms → 25 ms per frame.
 With ksPlug 1.7.3 / ksPlugVR 1.7.3: 6 girls, DynamicBone about 24 → 10 ms per frame (no difference in about 2.26 million compared results); invite menu faces GPU 486 → 212 MB and the 486 MB CPU copy freed; repeated outfit changes in H no longer build up.
+New in 0.11.0 to 0.13.0 (ksPlug / ksPlugVR 1.7.3): normal mode, 5 girls: `HCtrl.Update` 2.24 → 0.06 ms per frame (about +7% frame rate); invite menu open: 5.47 → 2.59 ms per frame.
+VR coordinate menu with 134 cards: 1,565 ms at every H start → 541 ms the first time, 5 ms after that. VR character menu: 5,087 NREs → 0.
+Character shadows (`Invited`): GPU about −4.3 ms per frame in normal mode (7 girls) and VR (6 girls); VR 28 → 31 fps. In normal mode the frame rate did not change because the CPU was the limit.
 
 ## Install
 
@@ -43,6 +50,7 @@ Settings are in `BepInEx\config\kkttspj.kks.ksplugpatcher.nre.cfg` (each workaro
 The settings file of 0.5.x (`com.your.kks.ksplugpatcher.nre.cfg`) is copied to the new name on the first start of 0.6.0.
 The diagnostic logs (`HStallDiag`, `LogRaycastHits`, `EnableCharaLoadGCClearDiagnostics`) are off by default.
 If the short stop of the outfit-change cleanup bothers you, set `[HOutfitCleanup] EnableHOutfitCleanup` to false (the textures are then freed when H ends).
+To keep the shadows of invited girls, set `[CharacterShadows] CharacterShadowsVR` / `CharacterShadowsDesktop` to `Keep`.
 
 ## Build
 

@@ -6,7 +6,7 @@
   -->
   <PropertyGroup>
     <TargetFramework>net46</TargetFramework>
-    <Version>0.10.2</Version>
+    <Version>0.11.0</Version>
     <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
     <EnableDefaultItems>False</EnableDefaultItems>
     <Configurations>Release_KKS</Configurations>
@@ -37,6 +37,11 @@
     <Compile Include="VRMenuRaycastPriority.cs" />
     <Compile Include="CharaLoadGCClearDiag.cs" />
     <Compile Include="HOutfitCleanup.cs" />
+    <Compile Include="KsPlugSearchCache.cs" />
+    <Compile Include="InviteMenuGuiCache.cs" />
+    <Compile Include="VRCharaMenuStaleRefFix.cs" />
+    <Compile Include="VRCoordinateListCache.cs" />
+    <Compile Include="CharacterShadows.cs" />
   </ItemGroup>
 
   <ItemGroup>

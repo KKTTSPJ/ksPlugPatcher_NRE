@@ -9,6 +9,7 @@ The goal is to make it easy to fix them in ksPlug itself, so that this patch is 
 - Stack traces and counts come from real play logs with ksPlug 1.7.0 (normal mode). IL offsets are for that build.
 - The patched members are unchanged in ksPlug / ksPlugVR 1.6.7, 1.6.8, 1.7.0, 1.7.1, 1.7.2 and 1.7.3, so every issue below is expected to still exist in 1.7.3.
   The patch itself was confirmed in game with ksPlug 1.7.0 (normal mode) and ksPlugVR 1.7.3 (patches applied, invite list).
+- #14–#17 were found later and confirmed in game with ksPlug / ksPlugVR 1.7.3 (normal mode #14–#15, VR #16–#17). The members involved are unchanged in 1.7.4.
 - Game: Koikatsu Sunshine with BepInEx 5. The test setup has about 375 character cards and many mods.
 
 ## Summary
@@ -28,6 +29,10 @@ The goal is to make it easy to fix them in ksPlug itself, so that this patch is 
 | 11 | Game `HSprite.OnSpeedUpClick` in service (houshi) positions | All H buttons (finish, end, position menu) stay disabled in the loop / before the finish | game, made more likely by slow frames and long voice lines | `HoushiVoiceWaitFix.cs` / `EnableSpeedUpVoiceWaitFix`, `EnableVoiceWaitWatchdog` |
 | 12 | Game VRTK (`VRTK_UIGraphicRaycaster`), ksPlugVR menus | VR title screen: a ksPlugVR menu cannot be clicked where it overlaps the title UI; the ray goes through it | game, affects ksPlugVR | `VRMenuRaycastPriority.cs` / `FixRayForKsPlugMenus` |
 | 13 | Game (KKS) `Manager.Character.enableCharaLoadGCClear` | In H, old outfit textures stay in memory after each outfit change until H ends (VRAM can overflow) | game, made worse by many characters; IllusionFixes is involved; fixing it is optional | `HOutfitCleanup.cs` / `EnableHOutfitCleanup` (optional) |
+| 14 | Normal ksPlug `HAction.MainActionControl` (`HItem.SearchItemUnderCursor`, `AIGuest.AreGuestInKiss`) | Lower frame rate in H: two scene-wide searches every frame | ksPlug, performance | `KsPlugSearchCache.cs` / `CacheHItemCheck`, `CacheGuestKissCheck` |
+| 15 | Normal ksPlug `Menu.MenuInvite.CardButtonStyle` | Lower frame rate while the invite menu is open: a new `GUIStyle` per card per GUI event | ksPlug, performance | `InviteMenuGuiCache.cs` / `CacheCardButtonStyle` |
+| 16 | ksPlugVR `Menu.SubMChara.MCosplay.Init` | Every H start reads every coordinate card fully and makes new thumbnails; old ones are not destroyed | ksPlugVR, performance / memory | `VRCoordinateListCache.cs` / `CacheVRCoordinateList` |
+| 17 | ksPlugVR `Menu.MChara.LateUpdate` | After a costume change with the character menu open: NRE every frame, the menu cannot be closed until H ends | ksPlugVR, stale reference | `VRCharaMenuStaleRefFix.cs` / `EnableVRCharaMenuStaleRefFix` |
 
 ## Common cause of #1–#3 (and #8)
 
@@ -449,6 +454,73 @@ Feel free to use the code of the patch (`HOutfitCleanup.cs`, MIT).
 - `BypassIllusionFixesMemoryCheck` (on by default): when IllusionFixes is installed, its original unload is called directly, so the RAM check does not skip it.
 
 Confirmed in game with ksPlugVR 1.7.3: textures no longer build up with repeated outfit changes in H (RenderTextures with one girl stayed at 141–240 instead of growing), and each cleanup took 0.60–0.66 s.
+
+## 14. Normal ksPlug: two scene-wide searches every frame in H
+
+**What the player sees.** Lower frame rate in H, more so with many invited girls.
+
+**Cause.** `HCtrl.Update` calls `HAction.MainActionControl` every frame in H. It calls:
+- `HItem.SearchItemUnderCursor()`, which starts with `FindObjectsOfType<HItem>()` and returns `null` when there is none (only then does it use `Physics.RaycastAll`). It runs every frame while the cursor is not over a ksPlug menu.
+- `AIGuest.AreGuestInKiss()`, which searches `FindObjectsOfType<AIGuest>()` for one with `InKiss`. It is the last part of a condition, so it also runs almost every frame.
+
+`FindObjectsOfType` walks the whole scene, so its cost grows with the number of objects. `HCtrl.Update` took 2.2 ms per frame with 5 girls, 3.0 ms with 10, and 3.2–3.8 ms with 12–13.
+ksPlugVR does not call `AreGuestInKiss` every frame, so VR is not affected in the same way.
+
+**Suggested fix.** Keep a list of `HItem` and `AIGuest` instances (add in `Start`, remove in `OnDestroy`) and look only at that list.
+
+**Patch.** `CacheHItemCheck` / `CacheGuestKissCheck` (normal mode only): `HItem.Start` and `AIGuest.Start` are used to remember the objects.
+- `SearchItemUnderCursor`: when no remembered `HItem` is alive and `activeInHierarchy`, it returns `null` without the search; otherwise the original method runs unchanged (including the raycast).
+- `AreGuestInKiss`: returns whether a remembered, alive and active `AIGuest` is `InKiss` (the kiss state itself is not cached).
+- After each scene load and every `VerifyIntervalFrames` (300) frames, the original search runs once and the results are compared; a mismatch is logged and the objects are remembered again.
+
+Result in KKS normal mode: `HCtrl.Update` 2.24 → 0.06 ms per frame with 5 girls (frame 24.8 → 23.2 ms, about +7% frame rate), 3.04 → 0.07 ms with 10 girls (45.3 → 42.2 ms). 0 mismatches.
+
+## 15. Normal ksPlug: the invite menu makes a new `GUIStyle` for every card in every GUI event
+
+**What the player sees.** Lower frame rate while the invite menu is open, more so with many cards.
+
+**Cause.** `MenuInvite.TabContent` draws a button for every card in the list, and `MenuInvite.CardButtonStyle(ref GUIContent, Texture, string)` makes `new GUIStyle(GUI.skin.button)` for each one.
+`OnGUI` runs once per GUI event (Layout, Repaint and input), so this is "number of cards × 2–3" new styles per frame, plus the garbage they leave.
+
+**Suggested fix.** Make the two styles (normal, and while an invite is in progress) once and reuse them; set only the card's image and tooltip in the `GUIContent`.
+
+**Patch.** `CacheCardButtonStyle` (normal mode only): a prefix on `CardButtonStyle` returns a style made once for each value of `Core.dealer.InProcess`, and sets the content's image and tooltip as the original does. If the style's background texture was destroyed, the style is made again.
+Result in KKS normal mode with the menu open: `MenuInvite.OnGUI` 5.47 → 2.59 ms per frame. The buttons, hover, pressed state and the "in progress" look are unchanged.
+
+## 16. ksPlugVR: the coordinate menu reads every coordinate card fully at every H start
+
+**What the player sees.** A longer stop when H starts, and memory that grows with each H. With 134 coordinate cards (32 in `DefaultData/coordinate`, 102 in `UserData/coordinate`) the list took about 1.6 s each time.
+
+**Cause.** `Menu.SubMChara.MCosplay.Init` is called at every H start (the `Dealer` initialization). It loads every card in `DefaultData/coordinate` and `UserData/coordinate` with `ChaFileCoordinate.LoadFile` (including extended data), and makes a thumbnail texture and material for each one from the PNG.
+The previous textures and materials are not destroyed. From the list, only the name, the file path and the thumbnail material are used; when a coordinate is applied, ksPlugVR reads the card again from the file.
+kPlugVR 3.599+ on Koikatsu has the same code (there the list is built when the context changes).
+
+**Suggested fix.** Keep the list between calls and read only cards whose size or modification time changed. To decide whether a file is a coordinate card, reading the header up to the data length is enough. Destroy the textures and materials of entries that are removed or replaced, and release the CPU copy of the thumbnails (`Apply(false, true)`).
+
+**Patch.** `CacheVRCoordinateList` (VR only): a prefix on `MCosplay.Init` builds the list in the same file order (`DefaultData` first, then `UserData`), reuses the entries of unchanged cards, reads only new or changed cards (header only, the same checks as the game's `ChaFileCoordinate.LoadFile` up to the data), and destroys old textures and materials.
+The entry's `coordinate` is an empty `ChaFileCoordinate` (it is not read outside the list). When the option is off, the original runs and its time is logged.
+Result in KKS VR with 134 cards: original 1,565 ms each time; with the patch 541 ms the first time and 5 ms after that, with the same 134 entries. Costumes chosen from the reused list were applied normally.
+
+## 17. ksPlugVR: the character menu keeps a destroyed bone after a costume change
+
+**What the player sees.** After changing a girl's costume from the coordinate menu while her character menu is open, an NRE is logged every frame, and the character menu cannot be closed until H ends. One session had 5,087 of them.
+
+```
+NullReferenceException
+  at (wrapper managed-to-native) UnityEngine.Transform.get_position_Injected(UnityEngine.Transform,UnityEngine.Vector3&)
+  at UnityEngine.Transform.get_position ()
+  at ksPlugVR.Menu.MChara.LateUpdate ()
+```
+
+**Cause.** `MChara.Start` stores `Ai.ChaCore.BoneCtrl.Spine.spine3.trs` in `refTrs`, and `MChara.LateUpdate` reads its position every frame without a check.
+A costume change can rebuild the body bones (it happened with a card that uses Mod Bone Implantor; the log shows implanted bones being removed), so `refTrs` points to a destroyed Transform.
+This is the pattern of #3: `CtrlBones` itself is repaired by the patch (39 bones found again after each change), but `MChara` keeps its own copy.
+The exception is thrown before the code that destroys the menu when `ShowMenu` is false, so the menu stays. With a card that does not rebuild the bones, nothing happens.
+
+**Suggested fix.** Read `Spine.spine3.trs` again when `refTrs` is destroyed (or read it from `CtrlBones` every frame instead of keeping a copy).
+
+**Patch.** A prefix on `MChara.LateUpdate` (VR only): when `refTrs` is destroyed, it is set to the current `spine3.trs`. If that is still destroyed in that frame (the `CtrlBones` repair runs later), the menu update is skipped for that frame; if the bone does not come back within 300 frames, the menu follows the character's root so it can still be closed.
+Result in KKS VR: 24 costume changes with the menu open, 24 repairs (each in the same frame, no skipped frames), 0 NREs, and the menu closed normally.
 
 ## License of this document and the patch
 
