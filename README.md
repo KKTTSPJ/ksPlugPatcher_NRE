@@ -5,13 +5,16 @@ English / [日本語](README_ja.md)
 A BepInEx plugin for Koikatsu Sunshine that works around bugs in **ksPlug / ksPlugVR** (by Katarsys) and in related game code, mainly `NullReferenceException`s.
 It does not change ksPlug's files; it patches the running code with Harmony.
 
+Related: [ksPlug_BP_GuestBridge](https://github.com/KKTTSPJ/ksPlug_BP_GuestBridge) applies KKS_BetterPenetration to the couples invited with ksPlug / ksPlugVR (a separate plugin; use it together with this one if you use BP).
+
 **For the ksPlug author:** [docs/KSPLUG_ISSUES.md](docs/KSPLUG_ISSUES.md) lists every issue with the exception stack, the cause, and a suggested fix inside ksPlug.
 The patch and the document are MIT-licensed, so any part of them can be taken into ksPlug.
 
 - Games: `KoikatsuSunshine` / `KoikatsuSunshine_VR` (not CharaStudio)
-- ksPlug versions: 1.6.7 to 1.7.4 (normal and VR; for 1.7.4 the patched methods were checked to be unchanged from 1.7.3)
+- ksPlug versions: 1.6.7 to 1.7.6 (normal and VR; for 1.7.4 to 1.7.6 the patched methods were checked to be unchanged from 1.7.3; 1.7.5 and 1.7.6 have not been run in the game)
 - Tested in game: ksPlug 1.7.0 (normal, with measurements), ksPlug 1.7.3 (normal: H, outfit changes, invite menu, character shadows), ksPlugVR 1.7.3 (H, invite list, title menu, outfit changes, character and coordinate menus, character shadows).
-- Version: 0.13.0
+- The workarounds added in 0.14.0 to 0.17.1 (controller reuse, guest footing, floor colliders, male guest voices) were tested in game with ksPlug 1.7.3 in normal mode, not in VR.
+- Version: 0.17.1
 
 ## What it fixes
 
@@ -34,12 +37,17 @@ The patch and the document are MIT-licensed, so any part of them can be taken in
 | ksPlugVR: every H start reads every coordinate card fully for the coordinate menu, and old thumbnails are not freed | Reuse unchanged cards and read only new or changed ones (VR) |
 | ksPlugVR: after a costume change with the character menu open, NRE every frame and the menu cannot be closed until H ends | Take the rebuilt bone again (VR) |
 | Shadows of many characters cost GPU time in H | Turn off the shadow casting of invited girls during H (default; `All` = everyone, `Keep` = off) |
+| Memory grows by about 600 MB per minute when H is left running (ksPlug's invited girls change their own motion and the game reloads a new copy of the motion controller each time) | Remember the controllers that were loaded and reuse them during H |
+| Invited girls float up every time a position is chosen, up to above the ceiling, when KKS_ClothCycler is installed (ClothCycler's body colliders become the footing) | Add the name `ClothCyclerCollision` to the names ksPlug does not use as footing |
+| Invited girls sink into the floor on maps whose floor mesh has no collider | Add a child with a MeshCollider of the same shape to the floor meshes that match the keywords (default: the station platform of Project DIVA H-Map Collection and the floor inside the bus) |
+| Men invited with ksPlug speak with female voices | Mute the voices of invited men and stop their mouth movement (setting `[GuestBoyVoice] MuteGuestBoyVoices`) |
 
 With ksPlug 1.7.0 (normal mode): no more orgasm loop and 0 ksPlug exceptions (thousands per H before); invite menu Mono +7.6 GB → +77 to 117 MB; 7 girls 137 ms → 25 ms per frame.
 With ksPlug 1.7.3 / ksPlugVR 1.7.3: 6 girls, DynamicBone about 24 → 10 ms per frame (no difference in about 2.26 million compared results); invite menu faces GPU 486 → 212 MB and the 486 MB CPU copy freed; repeated outfit changes in H no longer build up.
 New in 0.11.0 to 0.13.0 (ksPlug / ksPlugVR 1.7.3): normal mode, 5 girls: `HCtrl.Update` 2.24 → 0.06 ms per frame (about +7% frame rate); invite menu open: 5.47 → 2.59 ms per frame.
 VR coordinate menu with 134 cards: 1,565 ms at every H start → 541 ms the first time, 5 ms after that. VR character menu: 5,087 NREs → 0.
 Character shadows (`Invited`): GPU about −4.3 ms per frame in normal mode (7 girls) and VR (6 girls); VR 28 → 31 fps. In normal mode the frame rate did not change because the CPU was the limit.
+Added in 0.14.0 to 0.17.1 (ksPlug 1.7.3, normal mode): the memory growth of about 600 MB per minute is gone (275 controller requests, 4 actual loads); invited girls no longer float up with ClothCycler; they no longer sink into the platform (PDHM076) and the bus floor (MHM_REAL_001); male guests are silent.
 
 ## Install
 
@@ -50,6 +58,7 @@ Settings are in `BepInEx\config\kkttspj.kks.ksplugpatcher.nre.cfg` (each workaro
 The settings file of 0.5.x (`com.your.kks.ksplugpatcher.nre.cfg`) is copied to the new name on the first start of 0.6.0.
 The diagnostic logs (`HStallDiag`, `LogRaycastHits`, `EnableCharaLoadGCClearDiagnostics`) are off by default.
 If the short stop of the outfit-change cleanup bothers you, set `[HOutfitCleanup] EnableHOutfitCleanup` to false (the textures are then freed when H ends).
+To keep the invited men's voices, set `[GuestBoyVoice] MuteGuestBoyVoices` to false. To add floor meshes, edit `[MapFloorColliders] FloorMeshKeywords`; to change the footing filter, edit `[GuestFootingFilter] ExtraColliderFilters`; to turn off the controller reuse, set `[AnimatorControllerCache] EnableInH` to false.
 To keep the shadows of invited girls, set `[CharacterShadows] CharacterShadowsVR` / `CharacterShadowsDesktop` to `Keep`.
 
 ## Build

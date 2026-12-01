@@ -45,7 +45,7 @@ namespace ksPlugPatcher_NRE
     {
         public const string GUID = "kkttspj.kks.ksplugpatcher.nre";
         public const string PluginName = "ksPlug Patcher NRE";
-        public const string Version = "0.13.0";
+        public const string Version = "0.17.1";
 
         /// <summary>0.5.1 までの GUID。設定ファイル（{GUID}.cfg）の引き継ぎにだけ使う。</summary>
         private const string LegacyGuid = "com.your.kks.ksplugpatcher.nre";
@@ -247,6 +247,10 @@ namespace ksPlugPatcher_NRE
             VRCharaMenuStaleRefFix.BindConfig(Config);
             VRCoordinateListCache.BindConfig(Config);
             CharacterShadows.BindConfig(Config);
+            AnimatorControllerCache.BindConfig(Config);
+            GuestFootingFilter.BindConfig(Config);
+            MapFloorColliders.BindConfig(Config);
+            GuestBoyVoiceMute.BindConfig(Config);
 
             // 設定の変更をログに出す（F1 の設定画面での切り替えは BepInEx がログに出さないため。計測の前後を区別できるように）
             foreach (ConfigDefinition def in Config.Keys)
@@ -259,6 +263,11 @@ namespace ksPlugPatcher_NRE
             HoushiVoiceWaitFix.TryApply(_harmony);
             CharaLoadGCClearDiag.TryApply(_harmony);
             HOutfitCleanup.TryApply(_harmony);
+            // H の間、モーションのコントローラーを使い回す（0.14.0。ゲームの ChaControl だけを見るので Awake で当てる）
+            AnimatorControllerCache.TryApply(_harmony);
+            // 床の見た目に当たり判定の無いマップで、招待キャラが床に埋まる問題（0.16.0。シーンの読み込みで当たり判定を足す。ksPlug が無くても動く）
+            MapFloorColliders.TryApply();
+            // 姿勢補正（0.16.1〜0.16.11）は、0.16.12 で別のプラグイン ksPlugPoseForce に分けた（別のリポジトリ）
         }
 
         /// <summary>
@@ -294,6 +303,12 @@ namespace ksPlugPatcher_NRE
             Assembly asm = FindKsPlugAssembly(out string root);
             // キャラの投射影の停止（0.13.0）の招待キャラの型。ksPlug が無ければ Invited では何も止めない
             CharacterShadows.ResolveTypes(asm, root);
+            // 招待キャラの足場にしない当たり判定の名前（0.15.0。KKS_ClothCycler の体の当たり判定で浮き上がる問題）
+            GuestFootingFilter.TryApply(asm, root);
+            // 男性の招待キャラの声の消音（0.17.0。ksPlug は男性にも女性用の声で話させる）。設定はゲーム中に切り替えられるので、設定にかかわらず当てる
+            GuestBoyVoiceMute.TryApply(_harmony, asm, root);
+            // 主の女性のダンスなど、ksPlug が直接読むモーションのコントローラーの使い回し（0.14.1）。設定はゲーム中に切り替えられるので、設定にかかわらず当てる
+            AnimatorControllerCache.TryApplyKsPlug(_harmony, asm, root);
             if (asm != null)
             {
                 KsPlugSearchCache.TryApply(_harmony, asm, root);
@@ -353,6 +368,7 @@ namespace ksPlugPatcher_NRE
             CharaLoadGCClearDiag.OnUpdate();
             HOutfitCleanup.OnUpdate();
             CharacterShadows.Tick();
+            AnimatorControllerCache.OnUpdate();
             if (IsQuitting && Time.frameCount > _quitRequestedFrame)
             {
                 IsQuitting = false;

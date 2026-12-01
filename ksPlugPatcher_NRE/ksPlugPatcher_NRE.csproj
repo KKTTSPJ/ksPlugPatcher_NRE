@@ -6,8 +6,11 @@
   -->
   <PropertyGroup>
     <TargetFramework>net46</TargetFramework>
-    <Version>0.11.0</Version>
-    <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
+    <!-- DLL のプロパティ（ファイル/製品バージョン）を PatcherPlugin.Version と揃えるため、そこから読み取る（値を書く場所は PatcherPlugin.cs だけ。KK_SPJGamePatcher と同じ）。 -->
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\PatcherPlugin.cs')), 'const string Version = "([0-9.]+)"').Groups[1].Value)</Version>
+    <Product>ksPlugPatcher_NRE</Product>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <GenerateAssemblyInfo>True</GenerateAssemblyInfo>
     <EnableDefaultItems>False</EnableDefaultItems>
     <Configurations>Release_KKS</Configurations>
     <Configuration Condition="'$(Configuration)' == ''">Release_KKS</Configuration>
@@ -42,6 +45,10 @@
     <Compile Include="VRCharaMenuStaleRefFix.cs" />
     <Compile Include="VRCoordinateListCache.cs" />
     <Compile Include="CharacterShadows.cs" />
+    <Compile Include="AnimatorControllerCache.cs" />
+    <Compile Include="GuestFootingFilter.cs" />
+    <Compile Include="MapFloorColliders.cs" />
+    <Compile Include="GuestBoyVoiceMute.cs" />
   </ItemGroup>
 
   <ItemGroup>
