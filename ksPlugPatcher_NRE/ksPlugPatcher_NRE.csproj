@@ -49,6 +49,7 @@
     <Compile Include="GuestFootingFilter.cs" />
     <Compile Include="MapFloorColliders.cs" />
     <Compile Include="GuestBoyVoiceMute.cs" />
+    <Compile Include="MainJoinLimit.cs" />
   </ItemGroup>
 
   <ItemGroup>

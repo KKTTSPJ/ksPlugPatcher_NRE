@@ -522,6 +522,17 @@ The exception is thrown before the code that destroys the menu when `ShowMenu` i
 **Patch.** A prefix on `MChara.LateUpdate` (VR only): when `refTrs` is destroyed, it is set to the current `spine3.trs`. If that is still destroyed in that frame (the `CtrlBones` repair runs later), the menu update is skipped for that frame; if the bone does not come back within 300 frames, the menu follows the character's root so it can still be closed.
 Result in KKS VR: 24 costume changes with the menu open, 24 repairs (each in the same frame, no skipped frames), 0 NREs, and the menu closed normally.
 
+## 18. A third guest can JOIN the main H and stands on the second one
+
+**What the player sees.** In the floor service position that has 4P versions (the only position where a second guest can JOIN), pressing JOIN for a third guest puts her on the same spot as the second guest.
+
+**Cause (from the code of ksPlug 1.7.6; not run in the game before the patch).** `MultiPAnimModifier.IsMultiIdInNextAnim(mId, file)` only checks `mId == 1`; every `mId` of 2 or more is allowed.
+`FindAvailableMultiPoseName` returns a 3S position again when the current position is a 4S one, so a third guest (`multiActId` 2) is added to `linkedToMain`, stays when the position changes, and uses the same animation and the same position as guest 0 (`LinkToMainAct.LateUpdate` puts every joined guest at the main girl's position).
+
+**Suggested fix.** Refuse `JoinMainAct` when `linkedToMain` already has two guests, and return false from `IsMultiIdInNextAnim` for `mId >= 2`.
+
+**Patch.** A prefix on `Core.JoinMainAct` (does nothing when two guests have joined) and a postfix on `MultiPAnimModifier.IsMultiIdInNextAnim` (false for `mId >= 2`). Setting: `[MainJoin] LimitMainJoin`. A user reported that the third JOIN no longer overlaps.
+
 ## License of this document and the patch
 
 MIT. Feel free to use any part of the patch or of this document in ksPlug.

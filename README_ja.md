@@ -9,7 +9,8 @@ KK の kPlug に対する `kPlugPatcher_InviteChrID` の KKS・ksPlug 版にあ�
 - 対応する版: ksPlug・ksPlugVR 1.6.7〜1.7.6（1.7.4〜1.7.6 は、当てているメソッドが 1.7.3 と変わっていないことを確認。1.7.5・1.7.6 はゲームでは動かしていません）
 - 実機で確認した版: ksPlug 1.7.0（通常版、効果の測定）、ksPlug 1.7.3（通常版: H・着替え・招待メニュー・キャラの影）、ksPlugVR 1.7.3（H・招待の一覧・タイトルのメニュー・着替え・キャラメニュー・衣装メニュー・キャラの影）。
 - 0.14.0〜0.17.1 で加えた回避策（モーションのコントローラーの使い回し・足場・床の当たり判定・男性の招待キャラの声）は、ksPlug 1.7.3 の通常版で確認しています。VR は確認していません。
-- 版: 0.17.1
+- 0.17.3〜0.17.5（BetterPenetration の揺れものを止めない、男性の招待キャラの消音の警告の解消、JOIN の人数の制限）は、使用者が ksPlug 1.7.x の通常版で確認しています（`DisableGuestDynamicBones` を有効にしても BP が動く、余計なログが出ない、3 人目の JOIN で重ならない）。VR は確認していません。
+- 版: 0.17.5
 - 関連: ksPlug の招待キャラのペアに KKS_BetterPenetration を適用する [ksPlug_BP_GuestBridge](https://github.com/KKTTSPJ/ksPlug_BP_GuestBridge)（別のプラグイン。BP を使う場合に併用できます）。
 - ksPlug の作者向けの情報（英語）: [docs/KSPLUG_ISSUES.md](docs/KSPLUG_ISSUES.md)。不具合ごとの例外のスタック・原因・ksPlug の中での直し方の案をまとめています。
 
@@ -37,7 +38,9 @@ KK の kPlug に対する `kPlugPatcher_InviteChrID` の KKS・ksPlug 版にあ�
 | 通常版の H を放置していると、メモリが増え続ける（約600MB/分） | ksPlug の招待キャラが待機中に自分でモーション（ダンス・ストレッチなど）を変えるたび、モーションのコントローラー（ゲームの `ChaControl.LoadAnimation`、と ksPlug が直接読む経路）が読み直され、同じ内容のコピー（1回 約28MB）ができる。H の間は着替えの後の掃除が止まっているため、H を出るまで溜まる | H の間、読んだコントローラーを種類ごとに覚えて使い回す（H を出ると忘れる） |
 | 体位を選ぶたびに招待キャラが浮き上がり、天井を超える（KKS_ClothCycler を入れているとき） | ksPlug は招待キャラの足場を「真下に探して最初に当たった当たり判定」で決める。ClothCycler が全キャラの体に付ける当たり判定 `ClothCyclerCollision`（トリガーではない）が足場になり、変更のたびに 0.4〜0.9m ずつ上がる | その名前を、ksPlug が足場にしない名前の一覧に足す（設定で変えられる） |
 | 床の見た目に当たり判定が無いマップで、招待キャラが床に埋まる | ksPlug は当たり判定の無い床を素通りして、下の地面や ksPlug の床の板に置く | 設定のキーワードに合う床のメッシュに、同じ形の MeshCollider を付けた子を足す（既定: Project DIVA H-Map Collection の駅のホーム、バスの車内の床） |
-| ksPlug で招待した男性キャラが、女性の声で話す | ksPlug は男性の招待キャラにも女性用の性格を割り当て、挨拶・キス・触られた時・脱衣・エッチ中などに声を鳴らす | 男性の招待キャラの声を消音し、口も動かさない（主役の女性・女性の招待キャラは変わらない。設定で戻せる） |
+| ksPlug で招待した男性キャラが、女性の声で話す | ksPlug は男性の招待キャラにも女性用の性格を割り当て、挨拶・キス・触られた時・脱衣・エッチ中などに声を鳴らす | 男性の招待キャラの声を消音し、口も動かさない（主役の女性・女性の招待キャラは変わらない。設定で戻せる）。0.17.4 から `SetLipSync(null)` を呼ばないので、`SetLipSync` にフックを当てる別のプラグイン（KKS_KeyboardShortcuts 0.1.08）の警告が出ない |
+| `DisableGuestDynamicBones` を有効にすると、招待女性に KKS_BetterPenetration の変形が出ない | BP は女性の股間 `cf_J_Vagina`・お腹 `cf_J_Belly`・尻穴 `cf_j_ana` の揺れものを使うが、それも止めてしまう | この 3 つは止めない（設定 `[DynamicBonePerf] KeepBetterPenetrationBones`、既定は有効） |
+| 主役の H に 3 人以上の招待キャラを JOIN させると、3 人目が 2 人目の位置に重なる | ksPlug が 2 人目の枠しか確かめず、3 人目以降を許してしまう | JOIN は 2 人まで（設定 `[MainJoin] LimitMainJoin`、既定は有効） |
 
 実機での効果（通常版、ksPlug 1.7.0）:
 - 絶頂ループは発生しなくなり、ksPlug 由来の例外は0件になりました（対策前は1回の H で数千件）。
@@ -130,6 +133,8 @@ ksPlug.dll は参照しません（ksPlug と ksPlugVR の型は、動作中の�
 | GuestFootingFilter | ExtraColliderFilters | ClothCyclerCollision | ksPlug が招待キャラの足場にしない当たり判定の名前（カンマ区切り。名前に含まれれば外す）。空にすると何もしません |
 | MapFloorColliders | FloorMeshKeywords | station_home,BM0070101_0 | 当たり判定を足す床のメッシュの名前のキーワード（カンマ区切り）。空にすると何もしません。読み込まれているマップに付け直します |
 | GuestBoyVoice | MuteGuestBoyVoices | true | ksPlug で招待した男性キャラの声を消音する（口も動かさない）。false にすると ksPlug のまま話します |
+| DynamicBonePerf | KeepBetterPenetrationBones | true | `DisableGuestDynamicBones` が有効なとき、BetterPenetration が使う招待キャラの揺れもの（`cf_J_Vagina`・`cf_J_Belly`・`cf_j_ana`）は止めない。ゲーム中に切り替えられます |
+| MainJoin | LimitMainJoin | true | 主役の H への招待キャラの JOIN を 2 人までにする。ゲーム中に切り替えられます |
 
 設定を変更すると、ログに `[設定] … を 前 → 後 に変更しました` が出ます。
 
@@ -177,6 +182,9 @@ ksPlug.dll は参照しません（ksPlug と ksPlugVR の型は、動作中の�
 
 ## 6. 更新履歴
 
+- 0.17.5: 主役の H への JOIN を 2 人までにしました（`MainJoinLimit`）。3 人目が 2 人目と同じ位置に重なっていました。
+- 0.17.4: 男性の招待キャラの消音で `SetLipSync(null)` を呼ばないようにしました（`SetLipSync` にフックを当てる別のプラグインが、null で例外を出して警告を出していました）。
+- 0.17.3: `DisableGuestDynamicBones` が有効でも、BetterPenetration が使う揺れもの（股間・お腹・尻穴）は止めないようにしました（`KeepBetterPenetrationBones`）。0.17.2 は内部の診断の変更で、公開していません。
 - 0.17.1: 男性の招待キャラの声の消音（0.17.0）の確認用のログの設定を廃止しました。
 - 0.17.0: ksPlug で招待した男性キャラが女性の声で話す問題の回避策を加えました（`GuestBoyVoiceMute`、既定は有効）。
 - 0.16.0: 床の見た目に当たり判定が無いマップで招待キャラが床に埋まる問題の回避策を加えました（`MapFloorColliders`）。0.16.1〜0.16.12 は公開していません（0.16.0 と機能は同じです）。
@@ -198,5 +206,5 @@ ksPlug.dll は参照しません（ksPlug と ksPlugVR の型は、動作中の�
 - 本プラグインは ksPlug とゲーム本体の動作を実行時に書き換えます。**ksPlug やゲームのバージョンが変わると対象のメソッドが見つからず、機能の一部または全部が無効になることがあります**（その場合はログに理由が出ます）。
 
 ---
-作成日時: 2026年10月1日 / 最終更新: 2026年12月1日 (v0.17.1)
+作成日時: 2026年10月1日 / 最終更新: 2026年12月6日 (v0.17.5)
 作成者: Claude Opus 5.5

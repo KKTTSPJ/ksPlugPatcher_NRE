@@ -45,7 +45,7 @@ namespace ksPlugPatcher_NRE
     {
         public const string GUID = "kkttspj.kks.ksplugpatcher.nre";
         public const string PluginName = "ksPlug Patcher NRE";
-        public const string Version = "0.17.1";
+        public const string Version = "0.17.5";
 
         /// <summary>0.5.1 までの GUID。設定ファイル（{GUID}.cfg）の引き継ぎにだけ使う。</summary>
         private const string LegacyGuid = "com.your.kks.ksplugpatcher.nre";
@@ -61,6 +61,7 @@ namespace ksPlugPatcher_NRE
         internal static ConfigEntry<bool> EnablePerfDiagnostics;
         internal static ConfigEntry<bool> DisableGuestDynamicBones;
         internal static ConfigEntry<bool> DisableGuestBreastDynamicBones;
+        internal static ConfigEntry<bool> KeepBetterPenetrationBones;
         internal static ConfigEntry<bool> LimitDynamicBoneIterations;
         internal static ConfigEntry<int> MaxDynamicBoneIterationsPerFrame;
         internal static ConfigEntry<bool> EnableDynamicBoneColliderCache;
@@ -128,6 +129,10 @@ namespace ksPlugPatcher_NRE
             DisableGuestBreastDynamicBones = Config.Bind(
                 "DynamicBonePerf", "DisableGuestBreastDynamicBones", false,
                 "DisableGuestDynamicBones が有効なとき、招待キャラの胸など（DynamicBone_Ver02）の揺れも止めるかどうか。数が少なく負荷は小さいので、通常は止めなくてかまいません。");
+            KeepBetterPenetrationBones = Config.Bind(
+                "DynamicBonePerf", "KeepBetterPenetrationBones", true,
+                "DisableGuestDynamicBones が有効なとき、BetterPenetration が使う招待キャラの揺れもの（股間 cf_J_Vagina・お腹 cf_J_Belly・尻穴 cf_j_ana）は止めないかどうか（0.17.3）。" +
+                "これらを止めると、招待キャラに BetterPenetration の挿入の変形が効かなくなります。通常は true のままにしてください。ゲーム中に切り替えられます。");
             LimitDynamicBoneIterations = Config.Bind(
                 "DynamicBonePerf", "LimitDynamicBoneIterations", true,
                 "すべてのキャラの揺れもの（DynamicBone）の1フレームの計算回数を MaxIterationsPerFrame までに抑えるかどうか。" +
@@ -251,6 +256,7 @@ namespace ksPlugPatcher_NRE
             GuestFootingFilter.BindConfig(Config);
             MapFloorColliders.BindConfig(Config);
             GuestBoyVoiceMute.BindConfig(Config);
+            MainJoinLimit.BindConfig(Config);
 
             // 設定の変更をログに出す（F1 の設定画面での切り替えは BepInEx がログに出さないため。計測の前後を区別できるように）
             foreach (ConfigDefinition def in Config.Keys)
@@ -307,6 +313,8 @@ namespace ksPlugPatcher_NRE
             GuestFootingFilter.TryApply(asm, root);
             // 男性の招待キャラの声の消音（0.17.0。ksPlug は男性にも女性用の声で話させる）。設定はゲーム中に切り替えられるので、設定にかかわらず当てる
             GuestBoyVoiceMute.TryApply(_harmony, asm, root);
+            // 主役の H への JOIN を 2 人までにする（0.17.5。3 人目が 2 人目と重なる ksPlug の不具合）
+            MainJoinLimit.TryApply(_harmony, asm, root);
             // 主の女性のダンスなど、ksPlug が直接読むモーションのコントローラーの使い回し（0.14.1）。設定はゲーム中に切り替えられるので、設定にかかわらず当てる
             AnimatorControllerCache.TryApplyKsPlug(_harmony, asm, root);
             if (asm != null)

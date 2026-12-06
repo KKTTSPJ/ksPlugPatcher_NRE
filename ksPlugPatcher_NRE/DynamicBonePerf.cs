@@ -220,6 +220,8 @@ namespace ksPlugPatcher_NRE
                 {
                     ChaControl cha = db.GetComponentInParent<ChaControl>();
                     skip = cha != null && cha.GetComponent(_aiGuestType) != null;
+                    // BetterPenetration が使う股間・お腹・尻穴の揺れものは止めない（止めると招待キャラに挿入の変形が効かない。0.17.3）
+                    if (skip && PatcherPlugin.KeepBetterPenetrationBones.Value && IsBetterPenetrationBone(db)) skip = false;
                     _guestCache[id] = skip;
                 }
                 if (skip) _skipped++;
@@ -229,6 +231,19 @@ namespace ksPlugPatcher_NRE
             {
                 return false;
             }
+        }
+
+        /// <summary>
+        /// BetterPenetration の CollisionAgent が、女性の DynamicBone を名前（gameObject.name）で選び、男性器のコライダーを足して挿入の変形に使う3つ:
+        /// cf_J_Vagina（股間）・cf_J_Belly（お腹）・cf_j_ana（尻穴）。名前の判定は BetterPenetration と同じ（Contains）。
+        /// </summary>
+        private static bool IsBetterPenetrationBone(Component db)
+        {
+            string n = db.gameObject.name;
+            if (string.IsNullOrEmpty(n)) return false;
+            return n.IndexOf("cf_J_Vagina", StringComparison.OrdinalIgnoreCase) >= 0
+                || n.IndexOf("cf_J_Belly", StringComparison.OrdinalIgnoreCase) >= 0
+                || n.IndexOf("cf_j_ana", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         // ===================== 2. 1フレームの計算回数を抑える =====================

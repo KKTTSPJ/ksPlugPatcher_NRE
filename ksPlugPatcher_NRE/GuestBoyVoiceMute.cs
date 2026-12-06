@@ -100,19 +100,84 @@ namespace ksPlugPatcher_NRE
             try
             {
                 if (!MuteGuestBoyVoices.Value || source == null || cha == null) return;
-                if (cha.sex != 0 || cha.GetComponent(_guestType) == null) return;
+                // chaFile が無い（解放・再初期化の途中の）キャラは何もしない（0.17.2。cha.sex は chaFile.parameter を読むので NRE になる）
+                ChaFileParameter param = cha.chaFile != null ? cha.chaFile.parameter : null;
+                if (param == null) return;
+                if (param.sex != 0 || cha.GetComponent(_guestType) == null) return;
                 source.mute = true;
-                cha.SetLipSync(null);
+                DetachLipSync(cha);
                 _mutedCount++;
                 if (LogMutedVoices)
                 {
                     string clip = source.clip != null ? source.clip.name : "?";
-                    PatcherPlugin.Logger.LogInfo($"{Tag} {cha.fileParam?.fullname} の声 {clip} を消音しました（{from}、累計 {_mutedCount}）。");
+                    PatcherPlugin.Logger.LogInfo($"{Tag} {param.fullname} の声 {clip} を消音しました（{from}、累計 {_mutedCount}）。");
                 }
             }
             catch (Exception ex)
             {
-                PatcherPlugin.Logger.LogWarning($"{Tag} 消音できませんでした: {ex.Message}");
+                WarnMuteFailed(ex, cha, source, from);
+            }
+        }
+
+        private static System.Reflection.MethodInfo _asVoiceSetter;
+        private static bool _asVoiceSearched;
+
+        /// <summary>
+        /// 口の動きの元の AudioSource を外す（0.17.4）。ChaControl.SetLipSync(null) は asVoice に null を入れるだけだが、
+        /// KeyboardShortcuts（KKS_KeyboardShortcuts 0.1.08）が SetLipSync に audio.pitch を読む Prefix を当てていて、null を渡すと NullReferenceException になる。
+        /// そこで SetLipSync を呼ばず、プロパティ asVoice（非公開の set）に直接 null を入れる（無ければ従来どおり SetLipSync(null)）。
+        /// </summary>
+        private static void DetachLipSync(ChaControl cha)
+        {
+            if (!_asVoiceSearched)
+            {
+                _asVoiceSearched = true;
+                _asVoiceSetter = HarmonyLib.AccessTools.PropertySetter(typeof(ChaControl), "asVoice");
+            }
+            if (_asVoiceSetter != null) _asVoiceSetter.Invoke(cha, new object[] { null });
+            else cha.SetLipSync(null);
+        }
+
+        private static string _lastWarnKey;
+        private static float _lastWarnTime = -999f;
+        private static int _suppressedWarns;
+
+        /// <summary>消音の失敗を、例外の型・スタックの先頭・キャラの状態つきで警告に出す（0.17.2）。同じ原因は 30 秒に 1 回だけ（抑えた回数も出す）。</summary>
+        private static void WarnMuteFailed(Exception ex, ChaControl cha, AudioSource source, string from)
+        {
+            try
+            {
+                string[] lines = (ex.StackTrace ?? string.Empty).Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                string top = lines.Length > 0 ? lines[0].Trim() : "?";
+                string key = ex.GetType().Name + "|" + top;
+                float now = Time.realtimeSinceStartup;
+                if (key == _lastWarnKey && now - _lastWarnTime < 30f)
+                {
+                    _suppressedWarns++;
+                    return;
+                }
+                string frames = string.Join(" / ", lines.Take(3).Select(l => l.Trim()).ToArray());
+                string name = "?";
+                string state = "?";
+                try
+                {
+                    bool alive = cha != null;
+                    name = alive ? cha.name : "(破棄済み)";
+                    state = alive
+                        ? $"chaFile={(cha.chaFile != null)}、parameter={(cha.chaFile != null && cha.chaFile.parameter != null)}、AIGuest={(_guestType != null && cha.GetComponent(_guestType) != null)}、activeInHierarchy={cha.gameObject.activeInHierarchy}"
+                        : "-";
+                }
+                catch (Exception)
+                {
+                }
+                bool srcAlive = source != null;
+                PatcherPlugin.Logger.LogWarning($"{Tag} 消音できませんでした（{from}）: {ex.GetType().Name}: {ex.Message} | {frames} | キャラ={name}（{state}）、source={(srcAlive ? "あり" : "なし")}、同じ原因で抑えた回数={_suppressedWarns}");
+                _lastWarnKey = key;
+                _lastWarnTime = now;
+                _suppressedWarns = 0;
+            }
+            catch (Exception)
+            {
             }
         }
     }

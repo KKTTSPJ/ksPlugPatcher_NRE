@@ -14,7 +14,8 @@ The patch and the document are MIT-licensed, so any part of them can be taken in
 - ksPlug versions: 1.6.7 to 1.7.6 (normal and VR; for 1.7.4 to 1.7.6 the patched methods were checked to be unchanged from 1.7.3; 1.7.5 and 1.7.6 have not been run in the game)
 - Tested in game: ksPlug 1.7.0 (normal, with measurements), ksPlug 1.7.3 (normal: H, outfit changes, invite menu, character shadows), ksPlugVR 1.7.3 (H, invite list, title menu, outfit changes, character and coordinate menus, character shadows).
 - The workarounds added in 0.14.0 to 0.17.1 (controller reuse, guest footing, floor colliders, male guest voices) were tested in game with ksPlug 1.7.3 in normal mode, not in VR.
-- Version: 0.17.1
+- 0.17.3 to 0.17.5 (BetterPenetration bones, the male-guest mute without the warning, the JOIN limit) were checked in game by a user with ksPlug 1.7.x in normal mode (BP works with `DisableGuestDynamicBones` on, no extra log lines, the third JOIN no longer overlaps); not in VR.
+- Version: 0.17.5
 
 ## What it fixes
 
@@ -40,7 +41,9 @@ The patch and the document are MIT-licensed, so any part of them can be taken in
 | Memory grows by about 600 MB per minute when H is left running (ksPlug's invited girls change their own motion and the game reloads a new copy of the motion controller each time) | Remember the controllers that were loaded and reuse them during H |
 | Invited girls float up every time a position is chosen, up to above the ceiling, when KKS_ClothCycler is installed (ClothCycler's body colliders become the footing) | Add the name `ClothCyclerCollision` to the names ksPlug does not use as footing |
 | Invited girls sink into the floor on maps whose floor mesh has no collider | Add a child with a MeshCollider of the same shape to the floor meshes that match the keywords (default: the station platform of Project DIVA H-Map Collection and the floor inside the bus) |
-| Men invited with ksPlug speak with female voices | Mute the voices of invited men and stop their mouth movement (setting `[GuestBoyVoice] MuteGuestBoyVoices`) |
+| Men invited with ksPlug speak with female voices | Mute the voices of invited men and stop their mouth movement (setting `[GuestBoyVoice] MuteGuestBoyVoices`). Since 0.17.4 this does not call `SetLipSync(null)`, so plugins that hook `SetLipSync` (KKS_KeyboardShortcuts 0.1.08) no longer log a warning |
+| With `DisableGuestDynamicBones` on, KKS_BetterPenetration does nothing on invited girls (it needs the DynamicBones of the crotch `cf_J_Vagina`, belly `cf_J_Belly` and anus `cf_j_ana`) | Keep those three bones running (setting `[DynamicBonePerf] KeepBetterPenetrationBones`, default on) |
+| More than two guests can JOIN the main H and the third one stands on the second one (ksPlug only checks the second slot) | Allow two JOINs at most (setting `[MainJoin] LimitMainJoin`, default on) |
 
 With ksPlug 1.7.0 (normal mode): no more orgasm loop and 0 ksPlug exceptions (thousands per H before); invite menu Mono +7.6 GB → +77 to 117 MB; 7 girls 137 ms → 25 ms per frame.
 With ksPlug 1.7.3 / ksPlugVR 1.7.3: 6 girls, DynamicBone about 24 → 10 ms per frame (no difference in about 2.26 million compared results); invite menu faces GPU 486 → 212 MB and the 486 MB CPU copy freed; repeated outfit changes in H no longer build up.
@@ -58,7 +61,7 @@ Settings are in `BepInEx\config\kkttspj.kks.ksplugpatcher.nre.cfg` (each workaro
 The settings file of 0.5.x (`com.your.kks.ksplugpatcher.nre.cfg`) is copied to the new name on the first start of 0.6.0.
 The diagnostic logs (`HStallDiag`, `LogRaycastHits`, `EnableCharaLoadGCClearDiagnostics`) are off by default.
 If the short stop of the outfit-change cleanup bothers you, set `[HOutfitCleanup] EnableHOutfitCleanup` to false (the textures are then freed when H ends).
-To keep the invited men's voices, set `[GuestBoyVoice] MuteGuestBoyVoices` to false. To add floor meshes, edit `[MapFloorColliders] FloorMeshKeywords`; to change the footing filter, edit `[GuestFootingFilter] ExtraColliderFilters`; to turn off the controller reuse, set `[AnimatorControllerCache] EnableInH` to false.
+To let a third guest JOIN anyway, set `[MainJoin] LimitMainJoin` to false; to stop the BetterPenetration bones with the other guest bones, set `[DynamicBonePerf] KeepBetterPenetrationBones` to false. To keep the invited men's voices, set `[GuestBoyVoice] MuteGuestBoyVoices` to false. To add floor meshes, edit `[MapFloorColliders] FloorMeshKeywords`; to change the footing filter, edit `[GuestFootingFilter] ExtraColliderFilters`; to turn off the controller reuse, set `[AnimatorControllerCache] EnableInH` to false.
 To keep the shadows of invited girls, set `[CharacterShadows] CharacterShadowsVR` / `CharacterShadowsDesktop` to `Keep`.
 
 ## Build
